@@ -18,10 +18,13 @@ import os
 import time
 
 from agent_framework import Message
+from opentelemetry import trace
 
 from csa.agent.app import AgentSettings, build_agent
 from csa.agent.scope import AssistantScope
 from csa.agent.tokens import CustomerSession, TokenBroker
+
+tracer = trace.get_tracer("csa.agent")
 
 DEMO_SCRIPT = [
     "Hi, what's my balance and which packages do I have right now?",
@@ -67,6 +70,7 @@ async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
     # Close the MCP sessions inside the event loop, so nothing is torn down by the garbage collector.
     async with agent:
         script = iter(DEMO_SCRIPT) if demo else None
+        turn = 0
         while True:
             if script is not None:
                 text = next(script, "exit")
@@ -77,20 +81,23 @@ async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
             if text.lower() in {"exit", "quit"}:
                 broker.revoke_local()
                 return
+            turn += 1
             started = time.perf_counter()
-            response = await agent.run(text, session=session)
-            while response.user_input_requests:
-                replies = []
-                for request in response.user_input_requests:
-                    call = request.function_call
-                    prompt = f"\n  Approve {call.name}({call.arguments})? [y/N] "
-                    if demo:
-                        print(f"{prompt}y  (auto-approved in demo mode)")
-                        answer = "y"
-                    else:
-                        answer = input(prompt).strip().lower()
-                    replies.append(request.to_function_approval_response(answer == "y"))
-                response = await agent.run(Message("user", replies), session=session)
+            # One trace per turn: the model calls, token exchanges, approval and tool calls all nest here.
+            with tracer.start_as_current_span("turn", attributes={"csa.user_turn": turn}):
+                response = await agent.run(text, session=session)
+                while response.user_input_requests:
+                    replies = []
+                    for request in response.user_input_requests:
+                        call = request.function_call
+                        prompt = f"\n  Approve {call.name}({call.arguments})? [y/N] "
+                        if demo:
+                            print(f"{prompt}y  (auto-approved in demo mode)")
+                            answer = "y"
+                        else:
+                            answer = input(prompt).strip().lower()
+                        replies.append(request.to_function_approval_response(answer == "y"))
+                    response = await agent.run(Message("user", replies), session=session)
             print(f"agent> {response.text}\n  ({time.perf_counter() - started:.1f}s)\n")
 
 
