@@ -64,32 +64,34 @@ async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
     session = agent.create_session()
     print(f"{scope.name} ({scope.mode} mode), signed in as {user}. Type 'exit' to quit.\n")
 
-    script = iter(DEMO_SCRIPT) if demo else None
-    while True:
-        if script is not None:
-            text = next(script, "exit")
-            if text != "exit":
-                print(f"you> {text}")
-        else:
-            text = input("you> ").strip()
-        if text.lower() in {"exit", "quit"}:
-            broker.revoke_local()
-            return
-        started = time.perf_counter()
-        response = await agent.run(text, session=session)
-        while response.user_input_requests:
-            replies = []
-            for request in response.user_input_requests:
-                call = request.function_call
-                prompt = f"\n  Approve {call.name}({call.arguments})? [y/N] "
-                if demo:
-                    print(f"{prompt}y  (auto-approved in demo mode)")
-                    answer = "y"
-                else:
-                    answer = input(prompt).strip().lower()
-                replies.append(request.to_function_approval_response(answer == "y"))
-            response = await agent.run(Message("user", replies), session=session)
-        print(f"agent> {response.text}\n  ({time.perf_counter() - started:.1f}s)\n")
+    # Close the MCP sessions inside the event loop, so nothing is torn down by the garbage collector.
+    async with agent:
+        script = iter(DEMO_SCRIPT) if demo else None
+        while True:
+            if script is not None:
+                text = next(script, "exit")
+                if text != "exit":
+                    print(f"you> {text}")
+            else:
+                text = input("you> ").strip()
+            if text.lower() in {"exit", "quit"}:
+                broker.revoke_local()
+                return
+            started = time.perf_counter()
+            response = await agent.run(text, session=session)
+            while response.user_input_requests:
+                replies = []
+                for request in response.user_input_requests:
+                    call = request.function_call
+                    prompt = f"\n  Approve {call.name}({call.arguments})? [y/N] "
+                    if demo:
+                        print(f"{prompt}y  (auto-approved in demo mode)")
+                        answer = "y"
+                    else:
+                        answer = input(prompt).strip().lower()
+                    replies.append(request.to_function_approval_response(answer == "y"))
+                response = await agent.run(Message("user", replies), session=session)
+            print(f"agent> {response.text}\n  ({time.perf_counter() - started:.1f}s)\n")
 
 
 def main() -> None:
