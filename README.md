@@ -47,19 +47,34 @@ Demo users: `cust-1001` (Ali), `cust-1002` (Sara), `staff.amna` (support staff).
 If the tool gateway gives you trouble, set `TOOL_ROUTE=direct` to call the MCP servers on
 ports 8001 to 8003. Every token rule still applies, because the servers enforce them.
 
+The default model is `qwen3:latest`. Run `ollama pull qwen3` first, or set `MODEL_NAME` to a
+model you already have. A small model (4B) runs the demo but sometimes does two steps in one turn.
+
+### First run notes
+
+- The tool gateway waits for `keycloak-setup` to finish. It loads Keycloak's signing keys at
+  startup and stops if the realm is not there yet.
+- The tool gateway keeps the address of each MCP server. If you rebuild or restart an MCP
+  server container, run `docker compose restart tool-gateway` too, or calls fail with
+  "Connection refused".
+- agentgateway logs "no session key configured" at startup. Local demos can ignore it.
+
 ## What the traces show
 
-Each customer turn is one trace. Open it in the dashboard and you see, in order:
+Each customer turn is one `turn` trace, approvals included. Open it in the dashboard and you
+see, in order:
 
 | Span | From | What to look for |
 | --- | --- | --- |
-| `invoke_agent nimbus-support` | Agent Framework | The whole turn, its duration and token usage |
+| `turn` | Terminal CLI | The whole customer turn; `csa.user_turn` is its number |
+| `invoke_agent nimbus-support` | Agent Framework | One agent run, its duration and token usage (a turn with an approval has two) |
 | `chat <model>` | Agent Framework | Each model call; prompts and replies only if `ENABLE_SENSITIVE_DATA=true` |
 | `token telco` (and tickets, handoff) | Token broker | `csa.token.cache_hit`, `oauth.audience`, `oauth.requested_scope`, `oauth.token_id`, `csa.token.expires_in_s` |
 | `tools/call get_my_account` | MCP server | `csa.auth.decision` (allowed, denied_missing_scope, denied_revoked), `csa.auth.required_scope`, `csa.auth.acting_client`, `csa.auth.customer_id`, `csa.auth.introspection_active` |
 
 The MCP server spans join the agent's trace because the client sends the trace context in the
-request's `_meta`. Raw tokens, prompts and tool arguments are never recorded by default.
+request's `_meta`. When the agent first connects to the MCP servers, the connection setup
+(`initialize`, `server/discover`, `tools/list`) shows as a few short traces of its own. Raw tokens, prompts and tool arguments are never recorded by default.
 Point `OTEL_EXPORTER_OTLP_ENDPOINT` at Azure Monitor, Jaeger or Phoenix instead and nothing
 else changes.
 
@@ -82,7 +97,10 @@ exchanged token; and the server's span joins the caller's trace with the auth de
 | --- | --- |
 | MCP servers, shared auth, token broker, scope file, agent | Built, unit and integration tested |
 | OpenTelemetry tracing (agent, token exchange, MCP servers) | Built and tested |
-| Keycloak bootstrap, tool gateway and model gateway configs, Docker Compose, trace dashboard | Written against the Keycloak 26, agentgateway and Aspire docs; first full run pending |
+| Keycloak bootstrap, token exchange, Docker Compose, trace dashboard | Run end to end on Keycloak 26.4 and the Aspire dashboard |
+| Tool gateway (agentgateway v1.8.1): token checks and per-tool CEL rules | Run end to end; allow and deny rules checked |
+| Model gateway with Ollama (`model-gateway.ollama.yaml`) | Run end to end |
+| Model gateway with OpenAI (`model-gateway.yaml`) | Written against the agentgateway docs; not yet run |
 | Web chat and staff console | Week 3 |
 | Azure deployment (`azd up`: Foundry hosted agent, Azure AI Gateway, Entra ID) | Week 2 |
 | OPA policies and append-only audit store | Week 4 |

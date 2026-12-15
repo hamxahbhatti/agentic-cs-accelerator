@@ -38,7 +38,10 @@ Trace dashboard: http://localhost:18888. Keycloak admin: http://localhost:8080.
 
 ## First full run checklist
 
-These parts are written against the vendor docs but have not yet run end to end:
+First full run done on 2026-12-15 (Keycloak 26.4, agentgateway v1.8.1, Ollama): items 1 to 6 pass.
+Still open: `gateway/model-gateway.yaml` with OpenAI has not been run. The fixes are in the README's First run notes.
+
+The original checklist, kept for re-checking after upgrades:
 
 1. `identity/keycloak/bootstrap.sh` on Keycloak 26.4. Check: realm created, `cs-support-agent` has standard
    token exchange enabled, each scope's audience mapper puts the right `aud` in exchanged tokens, and

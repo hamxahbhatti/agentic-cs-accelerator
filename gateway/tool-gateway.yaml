@@ -7,8 +7,8 @@
 #      use are also hidden from its tools/list.
 #   3. The MCP server behind it validates the same token again (defence in depth).
 #
-# First-run note: written against the agentgateway docs, not yet run end to end.
-# Pin an image of v1.4.0 or later (earlier versions had an MCP session authorization flaw).
+# Run end to end with agentgateway v1.8.1. Pin v1.4.0 or later (earlier versions had an
+# MCP session authorization flaw, CVE-2026-29791).
 
 binds:
 - port: 3000
