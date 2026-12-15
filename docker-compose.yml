@@ -1,0 +1,96 @@
+# Local stack: Keycloak, three MCP servers, tool gateway, model gateway, trace dashboard.
+# The agent runs on your machine (python -m csa.agent.cli) so you can chat in the terminal.
+# Traces: http://localhost:18888 (Aspire dashboard, local use only: no login).
+
+x-mcp-env: &mcp-env
+  KEYCLOAK_ISSUER: http://localhost:8080/realms/cs-accelerator         # what tokens say (iss)
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/cs-accelerator    # where servers fetch keys
+  INTROSPECT_WRITES: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-dashboard:18890            # OTLP over HTTP
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+
+services:
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4}
+    # A fixed public hostname keeps the token issuer identical for the host and the containers.
+    command: ["start-dev", "--hostname=http://localhost:8080", "--hostname-backchannel-dynamic=true", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
+    ports: ["8080:8080"]
+
+  keycloak-setup:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4}
+    entrypoint: ["/bin/bash", "/setup/bootstrap.sh"]
+    volumes: ["./identity/keycloak:/setup:ro"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:?set in .env}
+      TELCO_MCP_CLIENT_SECRET: ${TELCO_MCP_CLIENT_SECRET:?set in .env}
+      TICKETS_MCP_CLIENT_SECRET: ${TICKETS_MCP_CLIENT_SECRET:?set in .env}
+      HANDOFF_MCP_CLIENT_SECRET: ${HANDOFF_MCP_CLIENT_SECRET:?set in .env}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
+    depends_on: [keycloak]
+    restart: "no"
+
+  telco-mcp:
+    build: .
+    command: ["uvicorn", "--factory", "csa.telco_mcp.server:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *mcp-env
+      OTEL_SERVICE_NAME: telco-mcp
+      TELCO_MCP_CLIENT_SECRET: ${TELCO_MCP_CLIENT_SECRET}
+      ALLOWED_HOSTS: telco-mcp:8001,localhost:8001
+    ports: ["8001:8001"]
+    depends_on: [keycloak, otel-dashboard]
+
+  tickets-mcp:
+    build: .
+    command: ["uvicorn", "--factory", "csa.tickets_mcp.server:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      <<: *mcp-env
+      OTEL_SERVICE_NAME: tickets-mcp
+      TICKETS_MCP_CLIENT_SECRET: ${TICKETS_MCP_CLIENT_SECRET}
+      TICKETING_CONNECTOR: memory
+      ALLOWED_HOSTS: tickets-mcp:8002,localhost:8002
+    ports: ["8002:8002"]
+    depends_on: [keycloak, otel-dashboard]
+
+  handoff-mcp:
+    build: .
+    command: ["uvicorn", "--factory", "csa.handoff_mcp.server:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      <<: *mcp-env
+      OTEL_SERVICE_NAME: handoff-mcp
+      HANDOFF_MCP_CLIENT_SECRET: ${HANDOFF_MCP_CLIENT_SECRET}
+      ALLOWED_HOSTS: handoff-mcp:8003,localhost:8003
+    ports: ["8003:8003"]
+    depends_on: [keycloak, otel-dashboard]
+
+  tool-gateway:
+    image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:latest}
+    command: ["-f", "/config/tool-gateway.yaml"]
+    volumes: ["./gateway/tool-gateway.yaml:/config/tool-gateway.yaml:ro"]
+    ports: ["3000:3000"]
+    depends_on: [telco-mcp, tickets-mcp, handoff-mcp]
+
+  model-gateway:
+    image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:latest}
+    command: ["-f", "/config/model-gateway.yaml"]
+    # model-gateway.yaml = OpenAI key; model-gateway.ollama.yaml = Ollama on your machine, no key
+    volumes: ["./gateway/${MODEL_GATEWAY_CONFIG:-model-gateway.yaml}:/config/model-gateway.yaml:ro"]
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["4000:4000"]
+
+  otel-dashboard:
+    image: ${ASPIRE_DASHBOARD_IMAGE:-mcr.microsoft.com/aspire/dashboard:latest}
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"   # local demo only
+    ports:
+      - "18888:18888"   # UI
+      - "4317:18889"    # OTLP gRPC
+      - "4318:18890"    # OTLP HTTP (the agent on your machine sends here)

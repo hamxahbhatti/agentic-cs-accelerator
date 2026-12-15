@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+#
+# Model gateway in front of Ollama running on your machine. No API key needed.
+# The agent asks for "ollama/<model>", e.g. MODEL_NAME=ollama/qwen3:latest.
+#
+# First-run note: written against the agentgateway docs, not yet run end to end.
+# If it fails, set MODEL_GATEWAY_URL=http://localhost:11434/v1 to call Ollama directly.
+
+llm:
+  port: 4000
+  models:
+  - name: "ollama/*"
+    provider: ollama
+    params:
+      baseUrl: http://host.docker.internal:11434/v1
+    transformation:
+      model: llmRequest.model.stripPrefix("ollama/")

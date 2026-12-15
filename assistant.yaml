@@ -1,0 +1,51 @@
+# The assistant's scope. To fit another business, change this file, not the code.
+
+assistant:
+  name: Nimbus Mobile assistant
+  brand: Nimbus Mobile            # fictional operator used for the demo
+  languages: [English, Urdu, Arabic]
+  tone: Friendly and brief. Plain words, no jargon. One question at a time.
+
+# full: reads and writes. read_only: the agent asks Keycloak for read scopes only,
+# and write tools are hidden from the model. Enforced again by every MCP server.
+mode: full
+
+topics:
+  allowed:
+    - the customer's balance, plan and active packages
+    - comparing and buying packages
+    - opening, tracking and commenting on support tickets
+    - handing the conversation to a human
+  refusal: >-
+    I can help with your Nimbus Mobile account, packages and support tickets.
+    For anything else, please visit nimbus.example or ask me to connect you to a person.
+
+# Write tools the customer must approve before they run (human in the loop).
+confirm_before:
+  - subscribe_package
+  - create_ticket
+
+# When to call request_human_handoff instead of continuing.
+escalate_when:
+  - the customer asks for a person
+  - the same problem is still unsolved after two attempts
+  - a complaint is high severity (outage, wrong charge, safety)
+  - the customer is upset or says they will leave
+
+# Which MCP server backs each capability, the Keycloak scopes it needs, and its tools.
+servers:
+  telco:
+    read_scopes: ["telco:read"]
+    write_scopes: ["telco:subscribe"]
+    read_tools: [get_my_account, list_packages]
+    write_tools: [subscribe_package]
+  tickets:
+    read_scopes: ["tickets:read"]
+    write_scopes: ["tickets:write"]
+    read_tools: [get_ticket, list_my_tickets]
+    write_tools: [create_ticket, add_ticket_comment]
+  handoff:
+    read_scopes: []
+    write_scopes: ["handoff:write"]
+    read_tools: []
+    write_tools: [request_human_handoff, get_my_handoff]

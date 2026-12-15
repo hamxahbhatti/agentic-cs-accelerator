@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+#
+# Model gateway (agentgateway LLM mode). The provider key lives here, never in the agent.
+# The agent calls http://localhost:4000/v1 with model names like "openai/<model>".
+#
+# First-run note: written against the agentgateway docs, not yet run end to end.
+# Swap the provider block for Azure OpenAI / Foundry, Anthropic, or a local
+# OpenAI-compatible server (Ollama, vLLM) without touching the agent.
+
+llm:
+  port: 4000
+  models:
+  - name: "openai/*"
+    provider: openAI
+    params:
+      apiKey: "$OPENAI_API_KEY"
+    transformation:
+      model: llmRequest.model.stripPrefix("openai/")

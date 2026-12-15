@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+#
+# Tool gateway (agentgateway): one route per MCP server.
+#   1. mcpAuthentication: validates the Keycloak token (signature, issuer, audience, expiry)
+#      and serves protected resource metadata, so MCP clients can discover Keycloak.
+#   2. mcpAuthorization: per-tool CEL rules on the token's scopes. Tools a caller may not
+#      use are also hidden from its tools/list.
+#   3. The MCP server behind it validates the same token again (defence in depth).
+#
+# First-run note: written against the agentgateway docs, not yet run end to end.
+# Pin an image of v1.4.0 or later (earlier versions had an MCP session authorization flaw).
+
+binds:
+- port: 3000
+  listeners:
+  - routes:
+
+    - name: telco
+      matches:
+      - path: { exact: /telco/mcp }
+      - path: { exact: /.well-known/oauth-protected-resource/telco/mcp }
+      backends:
+      - mcp:
+          targets:
+          - name: telco
+            mcp:
+              host: http://telco-mcp:8001/mcp
+      policies:
+        mcpAuthentication:
+          mode: strict
+          issuer: http://localhost:8080/realms/cs-accelerator
+          audiences: [telco-mcp]
+          jwks:
+            url: http://keycloak:8080/realms/cs-accelerator/protocol/openid-connect/certs
+          resourceMetadata:
+            resource: http://localhost:3000/telco/mcp
+            scopesSupported: [telco:read, telco:subscribe]
+            bearerMethodsSupported: [header]
+        mcpAuthorization:
+          rules:
+          - 'mcp.tool.name in ["get_my_account", "list_packages"] && jwt.scope.contains("telco:read")'
+          - 'mcp.tool.name == "subscribe_package" && jwt.scope.contains("telco:subscribe")'
+        backendAuth:
+          passthrough: {}   # forward the caller's token so the MCP server can verify it too
+
+    - name: tickets
+      matches:
+      - path: { exact: /tickets/mcp }
+      - path: { exact: /.well-known/oauth-protected-resource/tickets/mcp }
+      backends:
+      - mcp:
+          targets:
+          - name: tickets
+            mcp:
+              host: http://tickets-mcp:8002/mcp
+      policies:
+        mcpAuthentication:
+          mode: strict
+          issuer: http://localhost:8080/realms/cs-accelerator
+          audiences: [tickets-mcp]
+          jwks:
+            url: http://keycloak:8080/realms/cs-accelerator/protocol/openid-connect/certs
+          resourceMetadata:
+            resource: http://localhost:3000/tickets/mcp
+            scopesSupported: [tickets:read, tickets:write]
+            bearerMethodsSupported: [header]
+        mcpAuthorization:
+          rules:
+          - 'mcp.tool.name in ["get_ticket", "list_my_tickets"] && jwt.scope.contains("tickets:read")'
+          - 'mcp.tool.name in ["create_ticket", "add_ticket_comment"] && jwt.scope.contains("tickets:write")'
+        backendAuth:
+          passthrough: {}
+
+    - name: handoff
+      matches:
+      - path: { exact: /handoff/mcp }
+      - path: { exact: /.well-known/oauth-protected-resource/handoff/mcp }
+      backends:
+      - mcp:
+          targets:
+          - name: handoff
+            mcp:
+              host: http://handoff-mcp:8003/mcp
+      policies:
+        mcpAuthentication:
+          mode: strict
+          issuer: http://localhost:8080/realms/cs-accelerator
+          audiences: [handoff-mcp]
+          jwks:
+            url: http://keycloak:8080/realms/cs-accelerator/protocol/openid-connect/certs
+          resourceMetadata:
+            resource: http://localhost:3000/handoff/mcp
+            scopesSupported: [handoff:write, handoff:console]
+            bearerMethodsSupported: [header]
+        mcpAuthorization:
+          rules:
+          - 'mcp.tool.name in ["request_human_handoff", "get_my_handoff"] && jwt.scope.contains("handoff:write")'
+          - 'mcp.tool.name in ["list_handoff_queue", "claim_handoff"] && jwt.scope.contains("handoff:console")'
+        backendAuth:
+          passthrough: {}
