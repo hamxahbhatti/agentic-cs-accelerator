@@ -70,7 +70,7 @@ services:
     depends_on: [keycloak, otel-dashboard]
 
   tool-gateway:
-    image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:latest}
+    image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:v1.8.1}
     command: ["-f", "/config/tool-gateway.yaml"]
     volumes: ["./gateway/tool-gateway.yaml:/config/tool-gateway.yaml:ro"]
     ports: ["3000:3000"]
@@ -83,7 +83,7 @@ services:
     restart: on-failure
 
   model-gateway:
-    image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:latest}
+    image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:v1.8.1}
     command: ["-f", "/config/model-gateway.yaml"]
     # model-gateway.yaml = OpenAI key; model-gateway.ollama.yaml = Ollama on your machine, no key
     volumes: ["./gateway/${MODEL_GATEWAY_CONFIG:-model-gateway.yaml}:/config/model-gateway.yaml:ro"]
