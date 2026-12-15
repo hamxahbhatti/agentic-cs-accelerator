@@ -42,7 +42,7 @@ services:
       <<: *mcp-env
       OTEL_SERVICE_NAME: telco-mcp
       TELCO_MCP_CLIENT_SECRET: ${TELCO_MCP_CLIENT_SECRET}
-      ALLOWED_HOSTS: telco-mcp:8001,localhost:8001
+      ALLOWED_HOSTS: telco-mcp,telco-mcp:8001,localhost:8001   # agentgateway sends Host without the port
     ports: ["8001:8001"]
     depends_on: [keycloak, otel-dashboard]
 
@@ -54,7 +54,7 @@ services:
       OTEL_SERVICE_NAME: tickets-mcp
       TICKETS_MCP_CLIENT_SECRET: ${TICKETS_MCP_CLIENT_SECRET}
       TICKETING_CONNECTOR: memory
-      ALLOWED_HOSTS: tickets-mcp:8002,localhost:8002
+      ALLOWED_HOSTS: tickets-mcp,tickets-mcp:8002,localhost:8002   # agentgateway sends Host without the port
     ports: ["8002:8002"]
     depends_on: [keycloak, otel-dashboard]
 
@@ -65,7 +65,7 @@ services:
       <<: *mcp-env
       OTEL_SERVICE_NAME: handoff-mcp
       HANDOFF_MCP_CLIENT_SECRET: ${HANDOFF_MCP_CLIENT_SECRET}
-      ALLOWED_HOSTS: handoff-mcp:8003,localhost:8003
+      ALLOWED_HOSTS: handoff-mcp,handoff-mcp:8003,localhost:8003   # agentgateway sends Host without the port
     ports: ["8003:8003"]
     depends_on: [keycloak, otel-dashboard]
 
@@ -74,7 +74,13 @@ services:
     command: ["-f", "/config/tool-gateway.yaml"]
     volumes: ["./gateway/tool-gateway.yaml:/config/tool-gateway.yaml:ro"]
     ports: ["3000:3000"]
-    depends_on: [telco-mcp, tickets-mcp, handoff-mcp]
+    # The gateway fetches the realm's JWKS at startup and exits if it cannot, so wait for the realm.
+    depends_on:
+      keycloak-setup: { condition: service_completed_successfully }
+      telco-mcp: { condition: service_started }
+      tickets-mcp: { condition: service_started }
+      handoff-mcp: { condition: service_started }
+    restart: on-failure
 
   model-gateway:
     image: ${AGENTGATEWAY_IMAGE:-ghcr.io/agentgateway/agentgateway:latest}
