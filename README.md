@@ -43,6 +43,8 @@ Then open the trace dashboard at http://localhost:18888.
 `--demo` plays six turns (balance, package advice, a purchase, a complaint ticket, an attempt
 to read another customer's account, a handoff to a person) and auto-approves the two writes.
 Demo users: `cust-1001` (Ali), `cust-1002` (Sara), `staff.amna` (support staff).
+If the model, a tool server or Keycloak fails during a turn, the customer gets a short apology,
+the error goes on that turn's trace, and the chat carries on.
 
 If the tool gateway gives you trouble, set `TOOL_ROUTE=direct` to call the MCP servers on
 ports 8001 to 8003. Every token rule still applies, because the servers enforce them.

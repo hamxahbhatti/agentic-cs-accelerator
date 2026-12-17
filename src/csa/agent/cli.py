@@ -18,13 +18,22 @@ import os
 import time
 
 from agent_framework import Message
+from agent_framework.exceptions import AgentFrameworkException
 from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
 
 from csa.agent.app import AgentSettings, build_agent
 from csa.agent.scope import AssistantScope
-from csa.agent.tokens import CustomerSession, TokenBroker
+from csa.agent.tokens import CustomerSession, TokenBroker, TokenError
 
 tracer = trace.get_tracer("csa.agent")
+log = logging.getLogger("csa.cli")
+
+# What the customer sees when the model, a tool server or Keycloak fails during a turn.
+TURN_FAILED = ("Sorry, I couldn't finish that just now. Please try again in a moment, "
+               "or ask me to connect you to a person.")
+# Failures a turn recovers from: model or tool errors (wrapped by Agent Framework) and token errors.
+RECOVERABLE = (AgentFrameworkException, TokenError)
 
 DEMO_SCRIPT = [
     "Hi, what's my balance and which packages do I have right now?",
@@ -77,28 +86,50 @@ async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
                 if text != "exit":
                     print(f"you> {text}")
             else:
-                text = input("you> ").strip()
+                try:
+                    text = input("you> ").strip()
+                except EOFError:  # Ctrl-D
+                    text = "exit"
             if text.lower() in {"exit", "quit"}:
                 broker.revoke_local()
                 return
             turn += 1
             started = time.perf_counter()
-            # One trace per turn: the model calls, token exchanges, approval and tool calls all nest here.
-            with tracer.start_as_current_span("turn", attributes={"csa.user_turn": turn}):
-                response = await agent.run(text, session=session)
-                while response.user_input_requests:
-                    replies = []
-                    for request in response.user_input_requests:
-                        call = request.function_call
-                        prompt = f"\n  Approve {call.name}({call.arguments})? [y/N] "
-                        if demo:
-                            print(f"{prompt}y  (auto-approved in demo mode)")
-                            answer = "y"
-                        else:
-                            answer = input(prompt).strip().lower()
-                        replies.append(request.to_function_approval_response(answer == "y"))
-                    response = await agent.run(Message("user", replies), session=session)
-            print(f"agent> {response.text}\n  ({time.perf_counter() - started:.1f}s)\n")
+            reply = await answer(agent, session, text, demo, turn)
+            print(f"agent> {reply}\n  ({time.perf_counter() - started:.1f}s)\n")
+
+
+async def answer(agent, session, text: str, demo: bool, turn: int, ask=input) -> str:
+    """Answer one turn. A model, tool or token failure ends the turn with an apology, not a crash."""
+    # One trace per turn: the model calls, token exchanges, approval and tool calls all nest here.
+    with tracer.start_as_current_span("turn", attributes={"csa.user_turn": turn}) as span:
+        try:
+            return await run_turn(agent, session, text, demo, ask)
+        except RECOVERABLE as exc:
+            # The customer gets a short apology, the trace gets the error, the chat goes on.
+            span.record_exception(exc)
+            span.set_status(Status(StatusCode.ERROR, type(exc).__name__))
+            log.warning("turn %d failed: %s", turn, type(exc).__name__)
+            log.info("turn %d error detail: %s", turn, str(exc)[:300])
+            return TURN_FAILED
+
+
+async def run_turn(agent, session, text: str, demo: bool, ask=input) -> str:
+    """One customer turn, including any approvals the agent asks for. Returns the reply text."""
+    response = await agent.run(text, session=session)
+    while response.user_input_requests:
+        replies = []
+        for request in response.user_input_requests:
+            call = request.function_call
+            prompt = f"\n  Approve {call.name}({call.arguments})? [y/N] "
+            if demo:
+                print(f"{prompt}y  (auto-approved in demo mode)")
+                answer = "y"
+            else:
+                answer = ask(prompt).strip().lower()
+            replies.append(request.to_function_approval_response(answer == "y"))
+        response = await agent.run(Message("user", replies), session=session)
+    return response.text
 
 
 def main() -> None:
@@ -111,7 +142,12 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="  [%(name)s] %(message)s")
     setup_observability()
     password = os.environ.get("DEMO_USER_PASSWORD") or getpass.getpass(f"Password for {args.user}: ")
-    asyncio.run(chat(args.user, password, args.scope_file, args.demo))
+    try:
+        asyncio.run(chat(args.user, password, args.scope_file, args.demo))
+    except RECOVERABLE as exc:
+        # Startup failures (sign-in refused, a tool server down): one clear line, no traceback.
+        log.debug("startup error detail", exc_info=True)
+        raise SystemExit(f"Could not start the assistant: {type(exc).__name__}: {str(exc)[:300]}") from None
 
 
 if __name__ == "__main__":
