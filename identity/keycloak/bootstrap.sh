@@ -17,8 +17,19 @@ for _ in $(seq 1 60); do
   sleep 3
 done
 
+# DEV ONLY: plain HTTP from any address. Keycloak's default (sslRequired=external) allows HTTP
+# only from private addresses. Some VPNs (for example Cloudflare WARP) make local traffic arrive
+# from a public address, and sign-in then fails with "HTTPS required". Never set this in production.
+dev_http() {
+  if [ "${KEYCLOAK_DEV_HTTP:-false}" = "true" ]; then
+    $KC update "realms/${REALM}" -s sslRequired=none
+    echo "DEV ONLY: realm ${REALM} accepts plain HTTP from any address (KEYCLOAK_DEV_HTTP=true)."
+  fi
+}
+
 if $KC get "realms/${REALM}" >/dev/null 2>&1; then
-  echo "Realm ${REALM} already exists; nothing to do."
+  dev_http
+  echo "Realm ${REALM} already exists; nothing else to do."
   exit 0
 fi
 
@@ -140,4 +151,5 @@ new_user cust-1002 Sara Demo
 new_user staff.amna Amna Staff
 $KC add-roles -r "$REALM" --uusername staff.amna --rolename support-staff
 
+dev_http
 echo "Realm ${REALM} is ready."

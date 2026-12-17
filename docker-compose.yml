@@ -32,6 +32,7 @@ services:
       TICKETS_MCP_CLIENT_SECRET: ${TICKETS_MCP_CLIENT_SECRET:?set in .env}
       HANDOFF_MCP_CLIENT_SECRET: ${HANDOFF_MCP_CLIENT_SECRET:?set in .env}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set in .env}
+      KEYCLOAK_DEV_HTTP: ${KEYCLOAK_DEV_HTTP:-false}   # DEV ONLY, see bootstrap.sh
     depends_on: [keycloak]
     restart: "no"
 
