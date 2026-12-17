@@ -62,8 +62,8 @@ model you already have. A small model (4B) runs the demo but sometimes does two 
 - agentgateway logs "no session key configured" at startup. Local demos can ignore it.
 - If customer sign-in fails with "HTTPS required", a VPN such as Cloudflare WARP may be making
   local traffic look public to Keycloak. Turn the VPN off, or set `KEYCLOAK_DEV_HTTP=true` in
-  `.env` and run `docker compose up keycloak-setup`. That lets the demo realm accept plain HTTP
-  from any address. Dev only: never set it in production.
+  `.env` and run `docker compose up keycloak-setup`. That lets the demo realm and the admin
+  console (master realm) accept plain HTTP from any address. Dev only: never set it in production.
 - On Groq, `openai/gpt-oss-120b` runs the whole demo but sometimes fills a reply with "…" before
   recovering. `qwen/qwen3.8-27b` called a tool that does not exist and Groq refused the request.
   The free tier's per-minute token limit makes the client retry a few times during the demo.
