@@ -1,5 +1,9 @@
 # Architecture
 
+![Architecture diagram](architecture.png)
+
+The same flow as a Mermaid chart:
+
 ```mermaid
 flowchart LR
     C[Customer] -->|signs in| KC[(Keycloak)]

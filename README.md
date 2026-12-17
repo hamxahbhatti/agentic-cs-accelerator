@@ -20,6 +20,10 @@ What makes it different from a chatbot demo is the control plane around the agen
 
 The demo operator, Nimbus Mobile, and all data are fictional.
 
+![Architecture: the customer signs in with Keycloak and chats with the support agent. The agent exchanges the customer's token for a 60 second token per server and calls the Telco, Tickets and Handoff MCP servers through the tool gateway. Each server checks every token again. Model calls go through the model gateway to the LLM provider, and every turn is traced with OpenTelemetry.](docs/architecture.png)
+
+More detail in [Architecture](docs/architecture.md).
+
 ## Quick start
 
 Needs Docker and Python 3.12+. No API key needed if you have [Ollama](https://ollama.com)
