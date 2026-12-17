@@ -58,7 +58,8 @@ def setup_observability() -> None:
     )
 
 
-async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
+def sign_in(user: str, password: str, scope_file: str):
+    """Sign the customer in and build their agent. Returns (scope, broker, agent)."""
     realm = os.environ.get("KEYCLOAK_ISSUER", "http://localhost:8080/realms/cs-accelerator")
     token_url = f"{realm}/protocol/openid-connect/token"
     scope = AssistantScope.load(scope_file)
@@ -72,7 +73,11 @@ async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
         subject_token=customer.access_token,
         scopes_by_server={s: scope.scopes_for(s) for s in scope.servers},
     )
-    agent = build_agent(scope, AgentSettings.from_env(), broker)
+    return scope, broker, build_agent(scope, AgentSettings.from_env(), broker)
+
+
+async def chat(user: str, password: str, scope_file: str, demo: bool) -> None:
+    scope, broker, agent = sign_in(user, password, scope_file)
     session = agent.create_session()
     print(f"{scope.name} ({scope.mode} mode), signed in as {user}. Type 'exit' to quit.\n")
 

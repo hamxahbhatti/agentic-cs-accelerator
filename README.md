@@ -39,6 +39,21 @@ python -m csa.agent.cli --user cust-1001 --demo      # or play the scripted demo
 
 Then open the trace dashboard at http://localhost:18888.
 
+### Web chat (dev)
+
+```bash
+python -m csa.agent.web --user cust-1001     # then open http://localhost:8090
+```
+
+This serves the same agent in Agent Framework DevUI, which ships with `agent-framework`. You type in
+a browser and see each tool call with its arguments and result, Approve and Reject buttons for
+purchases and new tickets, and the spans of each response. The MCP servers' auth decisions show
+in the Aspire dashboard at http://localhost:18888.
+
+Dev only. The page listens on 127.0.0.1 with no login of its own: whoever opens it acts as the
+customer signed in at startup. The production web chat signs each customer in with authorization
+code + PKCE and is planned for Week 3. To chat as Sara, stop it and start it with `--user cust-1002`.
+
 `--verbose` prints each token exchange (audience, scopes, lifetime, token id; never the token).
 `--demo` plays six turns (balance, package advice, a purchase, a complaint ticket, an attempt
 to read another customer's account, a handoff to a person) and auto-approves the two writes.
@@ -111,7 +126,8 @@ exchanged token; and the server's span joins the caller's trace with the auth de
 | Model gateway with Ollama (`model-gateway.ollama.yaml`) | Run end to end |
 | Model gateway with Groq (`model-gateway.groq.yaml`) | Run end to end; the free tier rate limits a full demo |
 | Model gateway with OpenAI (`model-gateway.yaml`) | Written against the agentgateway docs; not yet run |
-| Web chat and staff console | Week 3 |
+| Dev web chat (`python -m csa.agent.web`, Agent Framework DevUI) | Runs locally |
+| Production web chat (PKCE sign-in) and staff console | Week 3 |
 | Azure deployment (`azd up`: Foundry hosted agent, Azure AI Gateway, Entra ID) | Week 2 |
 | OPA policies and append-only audit store | Week 4 |
 | Evals | Week 6 |

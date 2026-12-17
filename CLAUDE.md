@@ -23,6 +23,7 @@ docker compose logs -f keycloak-setup       # wait for "Realm cs-accelerator is 
 set -a && source .env && set +a
 python -m csa.agent.cli --user cust-1001 --verbose
 python -m csa.agent.cli --user cust-1001 --demo
+python -m csa.agent.web --user cust-1001        # dev web chat at http://localhost:8090
 ```
 
 Trace dashboard: http://localhost:18888. Keycloak admin: http://localhost:8080.
