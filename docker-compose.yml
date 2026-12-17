@@ -89,6 +89,7 @@ services:
     volumes: ["./gateway/${MODEL_GATEWAY_CONFIG:-model-gateway.yaml}:/config/model-gateway.yaml:ro"]
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["4000:4000"]
 

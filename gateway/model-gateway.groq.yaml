@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+#
+# Model gateway in front of Groq (OpenAI-compatible API, hosted open models).
+# The Groq key lives here, never in the agent. Put GROQ_API_KEY in .env.
+# The agent asks for "groq/<model>", e.g. MODEL_NAME=groq/openai/gpt-oss-120b.
+
+llm:
+  port: 4000
+  models:
+  - name: "groq/*"
+    provider: openAI
+    params:
+      apiKey: "$GROQ_API_KEY"
+      baseUrl: https://api.groq.com/openai/v1
+    transformation:
+      model: llmRequest.model.stripPrefix("groq/")

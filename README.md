@@ -100,6 +100,7 @@ exchanged token; and the server's span joins the caller's trace with the auth de
 | Keycloak bootstrap, token exchange, Docker Compose, trace dashboard | Run end to end on Keycloak 26.4 and the Aspire dashboard |
 | Tool gateway (agentgateway v1.8.1): token checks and per-tool CEL rules | Run end to end; allow and deny rules checked |
 | Model gateway with Ollama (`model-gateway.ollama.yaml`) | Run end to end |
+| Model gateway with Groq (`model-gateway.groq.yaml`) | Run end to end; the free tier rate limits a full demo |
 | Model gateway with OpenAI (`model-gateway.yaml`) | Written against the agentgateway docs; not yet run |
 | Web chat and staff console | Week 3 |
 | Azure deployment (`azd up`: Foundry hosted agent, Azure AI Gateway, Entra ID) | Week 2 |
